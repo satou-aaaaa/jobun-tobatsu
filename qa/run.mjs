@@ -92,6 +92,17 @@ const L = D.LAWS, M = D.MONSTERS, len = (t) => [...t].length;
 const html = readFileSync(path.join(root, "index.html"), "utf8"), bjs = readFileSync(path.join(root, "battle.js"), "utf8");
 const code = (t) => t.replace(/^\s*\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
 const ARTK = { 刑法: "kei", 民法: "min", 憲法: "ken", 労働基準法: "rou", 特定商取引法: "sho", 消費者契約法: "sho", 個人情報保護法: "sho", 借地借家法: "min", 著作権法: "pen", 道路交通法: "sig" };
+// 2026-12-22 おもしろさ：「いつもまちがいに出ない条文＝答え」で読まずに当たる偏りを、2026-12-24 以降のまちがいの選び方でならす（過去の日は前のまま）
+{
+  const ans = {}, dis = {};
+  M.forEach((m) => m.qs.forEach((q) => { ans[q.a] = (ans[q.a] || 0) + 1; q.x.forEach((x) => { dis[x] = (dis[x] || 0) + 1; }); }));
+  const sc = (l) => (ans[l] || 0) / ((ans[l] || 0) + (dis[l] || 0) || 1);
+  const rate = (from) => { let tot = 0, hit = 0, d = from; for (let i = 0; i < 300; i++) { for (const b of G.dailyPlan(d)) for (let p = 0; p < 3; p++) { const q = G.qOf(b, p), o = G.choicesOf(q, (b.seed + p * 7919) >>> 0, 3, b.v2); tot++; if (o.slice().sort((a, c) => sc(c) - sc(a))[0] === q.a) hit++; } d = new Date(Date.parse(d) + 864e5).toISOString().slice(0, 10); } return hit / tot; };
+  const oldDays = ["2026-11-05", "2026-12-01", "2026-12-23"].every((d) => G.dailyPlan(d).every((b) => !b.v2) && G.hardPlan(d)[0].v2 === undefined);
+  const newDays = G.dailyPlan("2026-12-24").every((b) => b.v2 === 1) && G.hardPlan("2026-12-24")[0].v2 === 1;
+  const r = rate("2027-01-01");
+  check("まちがいのカード（v2・2026-12-24〜）：出方の多さだけで選んでも、でたらめ（1/3）+8ポイント以下。過去の日は v2 なし", oldDays && newDays && r <= 1 / 3 + 0.08, `v2=${r.toFixed(2)} old=${oldDays} new=${newDays}`);
+}
 check("どの法律にも攻撃の技がある（新しい法律を足したら ARTS にも足す）", [...new Set(Object.values(L).map((x) => x.law))].every((law) => html.includes(law + ": [\"") && ARTK[law]), [...new Set(Object.values(L).map((x) => x.law))].filter((law) => !html.includes(law + ": [\"")).join(","));
 check("Math.random は練習の種だけ（今日の3体・上級・カードは日付の種）", (code(html).match(/Math\.random/g) || []).length === 2 && !/Math\.random/.test(code(bjs)) && /review[^\n]*Math\.random[^\n]*\n[^\n]*practicePlan\(Math\.floor\(Math\.random/.test(html));
 { const src = html + bjs; const bad = src.match(/\.sort\(\s*\([^)]*\)\s*=>[^\n;]*\b(R|rng|rand|Math\.random)\s*\(/g) || [];

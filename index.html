@@ -1791,7 +1791,7 @@ const askOf = (b, p) => (b.m >= 0 ? MON[b.m] : MON[b.order[Math.min(p, b.order.l
 const monOf = (b, p) => (b.m === -1 ? D.BOSS : b.m === -2 ? MON[b.order[Math.min(p, b.order.length - 1)][0]] : b.v ? varOf(MON[b.m]) : MON[b.m]);
 const nCards = (r) => (r.mode === "h" || (battle(r) || {}).v ? 4 : 3);
 const clip = (t, n) => (t.length > n ? t.slice(0, n) + "…" : t);
-const choicesNow = (r) => { const b = battle(r), q = G.qOf(b, r.cur.p); return { b, q, opts: G.choicesOf(q, (b.seed + r.cur.p * 7919) >>> 0, nCards(r)) }; };
+const choicesNow = (r) => { const b = battle(r), q = G.qOf(b, r.cur.p); return { b, q, opts: G.choicesOf(q, (b.seed + r.cur.p * 7919) >>> 0, nCards(r), b.v2) }; };
 const starsOf = (c) => { const e = c.miss + (c.hint ? 1 : 0); return e === 0 ? 3 : e === 1 ? 2 : 1; };
 function title(r) { const n = r.plan.length; return r.mode === "e" ? `連戦 ${r.res.filter((x) => x.st).length}体討伐` : r.mode === "d" ? `今日の5体 ${r.res.length + 1}/${n}` : r.mode === "h" ? "上級：無法大君" : r.mode === "a" ? `${md(r.date)} の5体 ${r.res.length + 1}/${n}` : r.mode === "r" ? "復習" : r.plan[0].m === -2 ? "おさらい" : "練習"; }
 // 札の状態を色以外でも：✓ 正しい条文・✕ 選んだまちがい（見た目の印と、読み上げの名前）

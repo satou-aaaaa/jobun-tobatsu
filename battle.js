@@ -13,27 +13,31 @@
   const prevDay = (k) => new Date(Date.parse(k) - 864e5).toISOString().slice(0, 10);
   function dailyMons(k) { const a = pick3(k), b = pick3(prevDay(k)); if (a.slice().sort((x, y) => x - y).join() !== b.slice().sort((x, y) => x - y).join()) return a; const R = rng(seedOf(k + ":d2")); return shuffle([...Array(N).keys()].filter((i) => !b.includes(i)), R).slice(0, DN); }
   // 1体ぶんの戦い：問題の順番（全部の問題をまぜて並べる。HP を削るまで前から使う）
-  const battleOf = (m, seed) => ({ m, seed, order: shuffle([...D.MONSTERS[m].qs.keys()], rng(seed)) });
-  function dailyPlan(k) { return dailyMons(k).map((m, i) => battleOf(m, seedOf(k + ":d:" + i))); }
+  const V2 = "2026-12-24"; // この日から、カードの選び方が新しい（v2。過去の日は前のまま）
+  const battleOf = (m, seed, v2) => Object.assign({ m, seed, order: shuffle([...D.MONSTERS[m].qs.keys()], rng(seed)) }, v2 ? { v2: 1 } : {});
+  function dailyPlan(k) { return dailyMons(k).map((m, i) => battleOf(m, seedOf(k + ":d:" + i), k >= V2)); }
   // 上級の大魔：今日の5体と重ならない5体から1問ずつ（まちがいのカードが3枚以上ある問題だけ）
   function hardPlan(k) {
     const today = dailyMons(k), R = rng(seedOf(k + ":h"));
     const mons = shuffle([...Array(N).keys()].filter((i) => !today.includes(i)), R).slice(0, D.BOSS.hp + 2);
     const qs = mons.map((m) => { const ok = [...D.MONSTERS[m].qs.keys()].filter((j) => D.MONSTERS[m].qs[j].x.length >= 3); return [m, ok[Math.floor(R() * ok.length)]]; });
-    return [{ m: -1, seed: seedOf(k + ":h:0"), order: qs, art: weekArt(k) }];
+    return [Object.assign({ m: -1, seed: seedOf(k + ":h:0"), order: qs, art: weekArt(k) }, k >= V2 ? { v2: 1 } : {})];
   }
   // 練習の1体（種は画面が渡す）。m を決めてあればその魔物
   // v=1 は真の姿（体力4・カード4枚）
-  const practicePlan = (seed, m, v) => [Object.assign(battleOf(m, seed), v ? { v: 1 } : {})];
+  const practicePlan = (seed, m, v) => [Object.assign(battleOf(m, seed, 1), v ? { v: 1 } : {})];
   // 連戦：出会った魔物（pool）を、続けて同じにならないよう並べて60体ぶん
-  function endlessPlan(seed, pool) { const R = rng(seed), out = []; while (out.length < 60) { let a = shuffle(pool, R); if (out.length && pool.length > 1 && a[0] === out[out.length - 1]) a = [...a.slice(1), a[0]]; out.push(...a); } return out.slice(0, 60).map((m, i) => battleOf(m, (seed + i * 7919) >>> 0)); }
+  function endlessPlan(seed, pool) { const R = rng(seed), out = []; while (out.length < 60) { let a = shuffle(pool, R); if (out.length && pool.length > 1 && a[0] === out[out.length - 1]) a = [...a.slice(1), a[0]]; out.push(...a); } return out.slice(0, 60).map((m, i) => battleOf(m, (seed + i * 7919) >>> 0, 1)); }
   // 今週の大魔の技（月曜から日曜まで同じ。週ごとに順に替わる）
   const ARTS = ["regen", "guard", "text"];
   function weekArt(k) { const t = Date.parse(k), dow = (new Date(t).getUTCDay() + 6) % 7, w = Math.floor((t - dow * 864e5 - Date.parse("2026-11-02")) / (7 * 864e5)); return ARTS[((w % 3) + 3) % 3]; }
   // 問題を取り出す。boss の order は [魔物, 問題] の組
   const qOf = (b, p) => (b.m < 0 ? D.MONSTERS[b.order[p][0]].qs[b.order[p][1]] : D.MONSTERS[b.m].qs[b.order[p]]);
   // カード：正しい条文と、まちがい（x）から n-1 枚。並びも種で決める
-  function choicesOf(q, seed, n) { const R = rng(seed); const wrong = shuffle(q.x, R).slice(0, n - 1); return shuffle([q.a, ...wrong], R); }
+  // v2（2026-12-24 から）：まちがいのカードは、ほかの問題で答えになりやすい条文を先に選ぶ。
+  // 「いつもまちがいに出ない条文＝答え」と覚えて読まずに当たるのを防ぐ（正解の条文の出方の偏りを、まちがいの側でならす）
+  const SC = (() => { const a = {}, d = {}; D.MONSTERS.forEach((m) => m.qs.forEach((q) => { a[q.a] = (a[q.a] || 0) + 1; q.x.forEach((x) => { d[x] = (d[x] || 0) + 1; }); })); const o = {}; Object.keys(D.LAWS).forEach((id) => { o[id] = (a[id] || 0) / ((a[id] || 0) + (d[id] || 0) || 1); }); return o; })();
+  function choicesOf(q, seed, n, v2) { const R = rng(seed); let wrong = shuffle(q.x, R); if (v2) wrong = wrong.map((id, i) => [id, SC[id], i]).sort((p, r) => r[1] - p[1] || p[2] - r[2]).map((t) => t[0]); wrong = wrong.slice(0, n - 1); return shuffle([q.a, ...wrong], R); }
   // 見抜く（ヒント）で消すまちがいのカード：種で1枚
   function hintOf(opts, q, seed) { const w = opts.filter((c) => c !== q.a); return w[Math.floor(rng(seed ^ 0x9e3779b9)() * w.length)]; }
   const out = { seedOf, rng, shuffle, dailyMons, dailyPlan, hardPlan, practicePlan, endlessPlan, weekArt, ARTS, DN, qOf, choicesOf, hintOf, prevDay };
